@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telehealth & EHR Portal | CareSphere</title>
+    <!-- Auth Guard -->
+    <script>
+        // Redirect to login if no session exists
+        if (!sessionStorage.getItem('cs_admin_session') && !sessionStorage.getItem('cs_user_session')) {
+            window.location.replace('/login');
+        }
+    </script>
+    <!-- CSS link -->
+    <link rel="stylesheet" href="styles.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">
+                    <i data-lucide="heart-pulse"></i>
+                </div>
+                <span class="brand-name">CareSphere</span>
+            </div>
+            
+            <ul class="sidebar-nav">
+                <li class="nav-item active" data-target="dashboard-sect">
+                    <a href="#dashboard">
+                        <i data-lucide="layout-dashboard"></i>
+                        <span class="nav-label">Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item" data-target="ehr-sect">
+                    <a href="#ehr">
+                        <i data-lucide="folder-heart"></i>
+                        <span class="nav-label">Patient EHR</span>
+                    </a>
+                </li>
+                <li class="nav-item" data-target="telehealth-sect">
+                    <a href="#telehealth">
+                        <i data-lucide="video"></i>
+                        <span class="nav-label">Telemedicine</span>
+                    </a>
+                </li>
+                <li class="nav-item" data-target="scheduler-sect">
+                    <a href="#scheduler">
+                        <i data-lucide="calendar-range"></i>
+                        <span class="nav-label">Appointments</span>
+                    </a>
+                </li>
+                <li class="nav-item" data-target="db-stats-sect">
+                    <a href="#db-stats">
+                        <i data-lucide="database"></i>
+                        <span class="nav-label">Database Stats</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&h=150&q=80" alt="Patient Avatar" class="sidebar-user-avatar">
+                    <div class="sidebar-user-info">
+                        <div class="sidebar-user-name">Sarah Jenkins</div>
+                        <div class="sidebar-user-role">Patient ID: SJ-491</div>
+                    </div>
+                </div>
+                <button id="user-logout-btn" onclick="userLogout()" style="
+                    width:100%; margin-top:10px; padding:9px;
+                    background:rgba(255,75,92,0.08); border:1px solid rgba(255,75,92,0.2);
+                    border-radius:8px; color:#ff6b7a; font-family:inherit;
+                    font-size:0.82rem; font-weight:600; cursor:pointer;
+                    display:flex; align-items:center; justify-content:center; gap:6px;
+                    transition:0.2s;
+                " onmouseover="this.style.background='rgba(255,75,92,0.15)'" onmouseout="this.style.background='rgba(255,75,92,0.08)'">
+                    ⇤ Sign Out
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="main-wrapper">
+            
+            <!-- Global Header -->
+            <header class="header">
+                <div class="page-title-area">
+                    <h2 id="header-section-title">Patient Dashboard</h2>
+                    <p id="header-section-desc">Real-time health status and medical vitals overview.</p>
+                </div>
+                
+                <div class="header-actions">
+                    <div class="sys-badge">
+                        <span class="sys-dot"></span>
+                        <span>EHR SECURE LINK: ON</span>
+                    </div>
+                    
+                    <button class="action-btn" id="notif-btn" title="Notifications">
+                        <i data-lucide="bell"></i>
+                        <span class="badge-dot"></span>
+                    </button>
+                    
+                    <button class="emergency-btn" id="emergency-panic-btn">
+                        <i data-lucide="phone-call"></i>
+                        <span>EMERGENCY SOS</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 1. DASHBOARD VIEW -->
+            <main class="content-section active" id="dashboard-sect">
+                <!-- Vitals Grid -->
+                <div class="dashboard-grid">
+                    <!-- Heart Rate Card -->
+                    <div class="glass-card vital-card" id="card-heart-rate">
+                        <div class="vital-header">
+                            <span class="vital-title">Heart Rate</span>
+                            <div class="vital-icon-wrapper danger">
+                                <i data-lucide="heart"></i>
+                            </div>
+                        </div>
+                        <div class="vital-value-area">
+                            <span class="vital-value" id="val-heart-rate">74</span>
+                            <span class="vital-unit">BPM</span>
+                        </div>
+                        <div class="vital-status normal" id="status-heart-rate">
+                            <i data-lucide="check-circle-2"></i>
+                            <span>Normal (Resting)</span>
+                        </div>
+                        
+                        <!-- Pulse Waveform SVG -->
+                        <svg class="vital-wave" viewBox="0 0 300 40">
+                            <path class="pulse-line pulse-line-heart" d="M0,20 L80,20 L90,10 L100,30 L110,20 L120,20 L130,5 L140,35 L150,20 L220,20 L230,10 L240,30 L250,20 L300,20"></path>
+                        </svg>
+                    </div>
+
+                    <!-- Blood Pressure Card -->
+                    <div class="glass-card vital-card" id="card-blood-pressure">
+                        <div class="vital-header">
+                            <span class="vital-title">Blood Pressure</span>
+                            <div class="vital-icon-wrapper primary">
+                                <i data-lucide="activity"></i>
+                            </div>
+                        </div>
+                        <div class="vital-value-area">
+                            <span class="vital-value" id="val-blood-pressure">118/79</span>
+                            <span class="vital-unit">mmHg</span>
+                        </div>
+                        <div class="vital-status normal" id="status-blood-pressure">
+                            <i data-lucide="check-circle-2"></i>
+                            <span>Optimal</span>
+                        </div>
+                        
+                        <!-- BP ECG Waveform SVG -->
+                        <svg class="vital-wave" viewBox="0 0 300 40">
+                            <path class="pulse-line pulse-line-ecg" d="M0,20 L50,20 L60,12 L70,28 L80,20 L150,20 L160,12 L170,28 L180,20 L300,20"></path>
+                        </svg>
+                    </div>
+
+                    <!-- SpO2 Card -->
+                    <div class="glass-card vital-card" id="card-spo2">
+                        <div class="vital-header">
+                            <span class="vital-title">Oxygen Level (SpO2)</span>
+                            <div class="vital-icon-wrapper success">
+                                <i data-lucide="droplet"></i>
+                            </div>
+                        </div>
+                        <div class="vital-value-area">
+                            <span class="vital-value" id="val-spo2">98</span>
+                            <span class="vital-unit">%</span>
+                        </div>
+                        <div class="vital-status normal" id="status-spo2">
+                            <i data-lucide="check-circle-2"></i>
+                            <span>Excellent Saturation</span>
+                        </div>
+                    </div>
+
+                    <!-- Temperature Card -->
+                    <div class="glass-card vital-card" id="card-temperature">
+                        <div class="vital-header">
+                            <span class="vital-title">Body Temp</span>
+                            <div class="vital-icon-wrapper secondary">
+                                <i data-lucide="thermometer"></i>
+                            </div>
+                        </div>
+                        <div class="vital-value-area">
+                            <span class="vital-value" id="val-temperature">98.4</span>
+                            <span class="vital-unit">°F</span>
+                        </div>
+                        <div class="vital-status normal" id="status-temperature">
+                            <i data-lucide="check-circle-2"></i>
+                            <span>Normal Range</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vitals Trends Graph + Consultations Panel -->
+                <div class="chart-panel-row">
+                    <div class="glass-card chart-card">
+                        <div class="chart-header">
+                            <h3>Vitals Trend Tracker</h3>
+                            <p class="bio-field-label">Simulating continuous biometric link</p>
+                        </div>
+                        <div class="chart-container-el">
+                            <canvas id="vitalsTrendChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="glass-card consultations-card">
+                        <div class="chart-header">
+                            <h3>Upcoming Visits</h3>
+                        </div>
+                        <div class="consult-list-container" id="upcoming-consults-list">
+                            <!-- Populated dynamically by JS -->
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- 2. PATIENT EHR VIEW -->
+            <section class="content-section" id="ehr-sect">
+                <div class="ehr-container">
+                    <!-- Left Column: Patient Profile Card -->
+                    <div class="glass-card patient-profile-card">
+                        <div class="patient-profile-header">
+                            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&h=250&q=80" alt="Sarah Jenkins Avatar" class="patient-lg-avatar">
+                            <h3>Sarah Jenkins</h3>
+                            <span class="patient-med-id">ID: EHR-2026-X842</span>
+                        </div>
+                        
+                        <div class="patient-bio-grid">
+                            <div class="bio-field-block">
+                                <div class="bio-field-label">Age / Sex</div>
+                                <div class="bio-field-value">29 yrs / Female</div>
+                            </div>
+                            <div class="bio-field-block">
+                                <div class="bio-field-label">Blood Type</div>
+                                <div class="bio-field-value">A+ Positive</div>
+                            </div>
+                            <div class="bio-field-block">
+                                <div class="bio-field-label">Height</div>
+                                <div class="bio-field-value">5'6" (168 cm)</div>
+                            </div>
+                            <div class="bio-field-block">
+                                <div class="bio-field-label">Weight</div>
+                                <div class="bio-field-value">132 lbs (60 kg)</div>
+                            </div>
+                        </div>
+
+                        <div class="allergies-block">
+                            <div class="bio-field-label">Known Allergies</div>
+                            <div class="allergies-allergens">
+                                <span class="allergy-badge">Penicillin</span>
+                                <span class="allergy-badge">Peanuts</span>
+                            </div>
+                        </div>
+
+                        <div class="immunizations-block">
+                            <div class="bio-field-label">Active Diagnoses</div>
+                            <div class="allergies-allergens" style="gap: 6px; margin-top: 6px;">
+                                <span class="allergy-badge" style="background: rgba(0, 210, 255, 0.08); color: var(--primary); border-color: rgba(0, 210, 255, 0.2)">Mild Asthma</span>
+                                <span class="allergy-badge" style="background: rgba(0, 210, 255, 0.08); color: var(--primary); border-color: rgba(0, 210, 255, 0.2)">Vitamin D Deficiency</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Interactive Labs & Prescriptions Hub -->
+                    <div class="glass-card records-interactive-card">
+                        <div class="records-tabs-header">
+                            <button class="record-tab-btn active" data-tab="lab-reports-tab">Lab Results</button>
+                            <button class="record-tab-btn" data-tab="prescriptions-tab">Active Prescriptions</button>
+                        </div>
+
+                        <!-- Tab 1: Lab Reports -->
+                        <div class="record-panel-content active" id="lab-reports-tab">
+                            <div class="lab-reports-list">
+                                <!-- Metabolic Panel -->
+                                <div class="lab-report-row">
+                                    <div class="lab-report-header">
+                                        <span class="lab-report-title">Basic Metabolic Panel (BMP)</span>
+                                        <span class="lab-report-date">May 14, 2026</span>
+                                    </div>
+                                    <div class="lab-report-metrics">
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">Glucose</span>
+                                            <span class="lab-val-num normal">92 <span style="font-size: 0.75rem;">mg/dL</span></span>
+                                        </div>
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">Sodium</span>
+                                            <span class="lab-val-num normal">139 <span style="font-size: 0.75rem;">mEq/L</span></span>
+                                        </div>
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">Calcium</span>
+                                            <span class="lab-val-num normal">9.4 <span style="font-size: 0.75rem;">mg/dL</span></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Lipid Panel -->
+                                <div class="lab-report-row">
+                                    <div class="lab-report-header">
+                                        <span class="lab-report-title">Lipid Profile (Cholesterol)</span>
+                                        <span class="lab-report-date">May 14, 2026</span>
+                                    </div>
+                                    <div class="lab-report-metrics">
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">Total Cholesterol</span>
+                                            <span class="lab-val-num high">210 <span style="font-size: 0.75rem;">mg/dL</span></span>
+                                        </div>
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">HDL (Good)</span>
+                                            <span class="lab-val-num normal">58 <span style="font-size: 0.75rem;">mg/dL</span></span>
+                                        </div>
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">LDL (Bad)</span>
+                                            <span class="lab-val-num high">132 <span style="font-size: 0.75rem;">mg/dL</span></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- CBC Panel -->
+                                <div class="lab-report-row">
+                                    <div class="lab-report-header">
+                                        <span class="lab-report-title">Complete Blood Count (CBC)</span>
+                                        <span class="lab-report-date">Feb 02, 2026</span>
+                                    </div>
+                                    <div class="lab-report-metrics">
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">White Blood Cells</span>
+                                            <span class="lab-val-num normal">6.4 <span style="font-size: 0.75rem;">K/uL</span></span>
+                                        </div>
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">Red Blood Cells</span>
+                                            <span class="lab-val-num normal">4.8 <span style="font-size: 0.75rem;">M/uL</span></span>
+                                        </div>
+                                        <div class="lab-val-block">
+                                            <span class="bio-field-label">Hemoglobin</span>
+                                            <span class="lab-val-num normal">14.1 <span style="font-size: 0.75rem;">g/dL</span></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Prescriptions -->
+                        <div class="record-panel-content" id="prescriptions-tab">
+                            <div class="prescription-grid" id="prescriptions-list-wrapper">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. TELEMEDICINE VIEW -->
+            <section class="content-section" id="telehealth-sect">
+                <div class="telehealth-container">
+                    <!-- Left Column: Video Consultation Area -->
+                    <div class="glass-card video-consultation-chamber">
+                        <div class="video-grid-panels">
+                            <!-- Peer Video Feed (Doctor) -->
+                            <div class="peer-feed">
+                                <!-- Mock Doctor Video Overlay -->
+                                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; z-index: 2;" id="dr-cam-off-placeholder">
+                                    <i data-lucide="user-round" style="width: 80px; height: 80px; color: var(--text-dim);"></i>
+                                    <p style="margin-top: 10px; color: var(--text-muted); font-size: 0.9rem;">Doctor is configuring connection...</p>
+                                </div>
+                                <img src="https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=800&h=600&q=80" alt="Dr. Alana Vance" class="doctor-mock-video" id="dr-video-feed" style="opacity: 0;">
+                                <div class="video-feed-label">
+                                    <span class="audio-indicator-dot"></span>
+                                    <span id="video-partner-name">Dr. Alana Vance (Cardiologist)</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Local Video Feed (Patient) -->
+                            <div class="local-feed">
+                                <div style="position: absolute; display: flex; align-items: center; justify-content: center; z-index: 1;" id="my-cam-off-placeholder">
+                                    <i data-lucide="video-off" style="width: 24px; height: 24px; color: var(--text-dim);"></i>
+                                </div>
+                                <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&h=225&q=80" alt="Sarah Jenkins Avatar" class="patient-mock-video" id="my-video-feed">
+                                <div class="video-feed-label" style="top: 8px; left: 8px; font-size: 0.65rem; padding: 2px 6px;">
+                                    <span class="audio-indicator-dot" id="my-audio-status-dot"></span>
+                                    <span>You (Sarah)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Real-time Speech Subtitles -->
+                        <div class="call-subtitles-bar" id="subtitles-overlay" style="display: none;">
+                            <span class="subtitles-text">
+                                <span class="subtitles-speaker" id="subtitle-speaker-label">Dr. Vance:</span>
+                                <span id="subtitle-phrase-content">Connecting consultation room...</span>
+                            </span>
+                        </div>
+
+                        <!-- Call Action Controls -->
+                        <div class="call-controls-panel">
+                            <button class="control-action-btn" id="btn-toggle-mute" title="Mute Microphone">
+                                <i data-lucide="mic"></i>
+                            </button>
+                            <button class="control-action-btn" id="btn-toggle-video" title="Toggle Camera">
+                                <i data-lucide="video"></i>
+                            </button>
+                            <button class="control-action-btn" id="btn-toggle-scribe" title="Toggle AI Scribe Logs">
+                                <i data-lucide="file-text"></i>
+                            </button>
+                            <button class="control-action-btn hang-up" id="btn-hang-up" title="End Consultation">
+                                <i data-lucide="phone-off"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Scribe Logs Feed -->
+                    <div class="glass-card telehealth-scribe-card">
+                        <div class="scribe-header">
+                            <i data-lucide="cpu"></i>
+                            <span>AI Medical Scribe (Real-time Transcription)</span>
+                        </div>
+                        <div class="scribe-feed-box" id="scribe-feed-output">
+                            <div class="scribe-log-line" style="border-left-color: var(--text-dim);">
+                                <span class="scribe-log-timestamp">15:30:00</span>
+                                <span style="color: var(--text-dim);">[SYSTEM] Telehealth secure connection initialized. Awaiting participants.</span>
+                            </div>
+                        </div>
+                        <div class="scribe-input-area">
+                            <input type="text" class="scribe-input" id="scribe-chat-input" placeholder="Type a message to the doctor or AI scribe...">
+                            <button class="scribe-send-btn" id="scribe-chat-send">
+                                <i data-lucide="send"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. APPOINTMENT SCHEDULER VIEW -->
+            <section class="content-section" id="scheduler-sect">
+                <div class="scheduler-layout">
+                    <!-- Left: Interactive Calendar -->
+                    <div class="glass-card calendar-card">
+                        <div class="calendar-header">
+                            <h3 class="calendar-month-name" id="cal-month-title">June 2026</h3>
+                            <div class="calendar-nav-arrows">
+                                <button class="calendar-arrow-btn" id="cal-prev-month">
+                                    <i data-lucide="chevron-left"></i>
+                                </button>
+                                <button class="calendar-arrow-btn" id="cal-next-month">
+                                    <i data-lucide="chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="calendar-days-grid">
+                            <div class="calendar-day-label">Sun</div>
+                            <div class="calendar-day-label">Mon</div>
+                            <div class="calendar-day-label">Tue</div>
+                            <div class="calendar-day-label">Wed</div>
+                            <div class="calendar-day-label">Thu</div>
+                            <div class="calendar-day-label">Fri</div>
+                            <div class="calendar-day-label">Sat</div>
+                        </div>
+
+                        <div class="calendar-dates-matrix" id="calendar-days-wrapper">
+                            <!-- Populated dynamically by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Right: Slot Booker & Confirmation Form -->
+                    <div class="glass-card slots-booker-card">
+                        <div class="slots-header-date" id="selected-slot-date-label">Select a date from the calendar</div>
+                        
+                        <div class="slots-list-grid" id="slots-list-wrapper">
+                            <!-- slots populated dynamically -->
+                        </div>
+
+                        <div class="booking-confirm-form">
+                            <div class="form-group-el">
+                                <label class="form-label-el" for="booking-doc-select">Choose Doctor</label>
+                                <select class="form-select-el" id="booking-doc-select">
+                                    <option value="Dr. Alana Vance">Dr. Alana Vance (Cardiologist)</option>
+                                    <option value="Dr. Robert Chen">Dr. Robert Chen (Primary Care)</option>
+                                    <option value="Dr. Sarah Patel">Dr. Sarah Patel (Endocrinologist)</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group-el">
+                                <label class="form-label-el" for="booking-reason-select">Reason for Visit</label>
+                                <select class="form-select-el" id="booking-reason-select">
+                                    <option value="Routine Vitals Checkup">Routine Vitals Checkup</option>
+                                    <option value="Lab Report Consult">Lab Report Consult</option>
+                                    <option value="Prescription Renewal">Prescription Renewal</option>
+                                    <option value="Asthma Monitoring">Asthma Monitoring</option>
+                                </select>
+                            </div>
+
+                            <button class="confirm-booking-btn" id="confirm-booking-action-btn">
+                                CONFIRM CONSULTATION
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. DATABASE STATS VIEW -->
+            <section class="content-section" id="db-stats-sect">
+                <!-- DB Stats Summary Cards -->
+                <div class="db-stats-summary-grid">
+                    <!-- Host Card -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Host Connection</span>
+                            <div class="stat-summary-icon-wrapper host-color">
+                                <i data-lucide="server"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value" id="db-stat-host">localhost:27017</div>
+                        <div class="stat-summary-footer" id="db-stat-status">
+                            <span class="status-indicator online"></span>
+                            <span>Connected</span>
+                        </div>
+                    </div>
+
+                    <!-- DB & Collections Counts -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Databases & Collections</span>
+                            <div class="stat-summary-icon-wrapper db-color">
+                                <i data-lucide="layers"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value-row">
+                            <div class="value-col">
+                                <span class="val-num" id="db-stat-total-dbs">0</span>
+                                <span class="val-label">Databases</span>
+                            </div>
+                            <div class="value-divider"></div>
+                            <div class="value-col">
+                                <span class="val-num" id="db-stat-total-cols">0</span>
+                                <span class="val-label">Collections</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MongoDB Version & Edition -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Engine Info</span>
+                            <div class="stat-summary-icon-wrapper info-color">
+                                <i data-lucide="info"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value" id="db-stat-edition" style="font-size: 1.05rem; line-height: 1.4; margin-top: 10px;">MongoDB 8.3.4</div>
+                        <div class="stat-summary-footer" id="db-stat-cluster">
+                            <span>Cluster: Standalone</span>
+                        </div>
+                    </div>
+
+                    <!-- Uptime Card -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Database Uptime</span>
+                            <div class="stat-summary-icon-wrapper uptime-color">
+                                <i data-lucide="clock"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value" id="db-stat-uptime">0s</div>
+                        <div class="stat-summary-footer">
+                            <span>Continuous Service</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="db-stats-detail-row">
+                    <!-- Left Panel: Database List and Collections -->
+                    <div class="glass-card db-list-card">
+                        <div class="panel-header">
+                            <i data-lucide="database"></i>
+                            <h3>All Mongo Databases</h3>
+                        </div>
+                        <div class="db-list-wrapper" id="db-list-container">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Right Panel: Collections in caresphere and Document Inspector -->
+                    <div class="glass-card db-inspector-card">
+                        <div class="panel-header" style="justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <i data-lucide="search"></i>
+                                <h3>CareSphere Data Inspector</h3>
+                            </div>
+                            <span class="db-name-badge">caresphere db</span>
+                        </div>
+                        
+                        <div class="inspector-layout">
+                            <!-- Left: Collections List with doc counts -->
+                            <div class="collections-sidebar">
+                                <h4 class="inspector-sidebar-title">Select Collection</h4>
+                                <div class="collections-list" id="inspector-collections-list">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                            
+                            <!-- Right: Document View Area -->
+                            <div class="documents-viewer">
+                                <div class="viewer-header">
+                                    <span class="viewer-title" id="inspector-selected-col-title">No collection selected</span>
+                                    <span class="viewer-count" id="inspector-selected-col-count"></span>
+                                </div>
+                                <div class="viewer-content" id="inspector-documents-container">
+                                    <div class="viewer-placeholder">
+                                        <i data-lucide="chevron-left" style="width: 48px; height: 48px; color: var(--text-dim); margin-bottom: 10px;"></i>
+                                        <p>Select a collection on the left to inspect its live database records.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </div>
+
+    <!-- Global Emergency Modal Popup -->
+    <div class="modal-overlay" id="emergency-modal">
+        <div class="glass-card modal-content-box">
+            <div class="modal-header-section">
+                <h3 style="color: var(--danger); display: flex; align-items: center; gap: 8px;">
+                    <i data-lucide="alert-triangle"></i>
+                    <span>EMERGENCY SOS SYSTEM</span>
+                </h3>
+                <button class="modal-close-btn" id="emergency-modal-close">&times;</button>
+            </div>
+            <p style="font-size: 0.95rem; line-height: 1.6; color: var(--text-main); margin-bottom: 20px;">
+                You are about to initiate an immediate medical call to CareSphere's 24/7 Clinical Emergency Line. 
+                Your current GPS location and live medical history will be instantly transmitted to the dispatch team.
+            </p>
+            <div style="background: rgba(255, 75, 92, 0.08); border: 1px solid rgba(255, 75, 92, 0.2); padding: 12px; border-radius: var(--radius-sm); font-size: 0.8rem; color: var(--danger); margin-bottom: 24px; text-align: center; font-weight: 600;">
+                THIS IS A SIMULATED ACTION FOR DEMONSTRATION PURPOSES.
+            </div>
+            <div style="display: flex; gap: 12px; justify-content: flex-end;">
+                <button class="refill-action-btn" id="emergency-cancel-btn" style="border-color: var(--text-muted); color: var(--text-muted); padding: 10px 18px;">CANCEL</button>
+                <button class="emergency-btn" id="emergency-confirm-btn" style="height: auto; padding: 10px 18px;">INITIATE DISPATCH</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div class="toast-container" id="toast-messages-container"></div>
+
+    <!-- Firebase SDK Compat libraries -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+
+    <!-- JavaScript logic link -->
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "caresphere-fullstack",
+  "version": "1.0.0",
+  "description": "CareSphere – Full-stack runner (frontend + backend)",
+  "private": true,
+  "scripts": {
+    "install:backend": "cd caresphere-backend/caresphere-backend && npm install",
+    "install:frontend": "cd CareSphere-main && npm install",
+    "install:all": "npm run install:backend && npm run install:frontend",
+    "dev:backend": "cd caresphere-backend/caresphere-backend && npm run dev",
+    "dev:frontend": "cd CareSphere-main && npx serve -p 3000 .",
+    "dev": "concurrently --names \"BACKEND,FRONTEND\" --prefix-colors \"cyan,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "start": "concurrently --names \"BACKEND,FRONTEND\" --prefix-colors \"cyan,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "serve": "^14.2.3"
+  }
+}

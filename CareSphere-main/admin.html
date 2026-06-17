@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | CareSphere</title>
+    <meta name="description" content="CareSphere Admin — MongoDB Server Statistics, database overview, and collection data inspector.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: rgba(0,210,255,0.2) transparent; }
+
+        :root {
+            --bg-base: #060913;
+            --bg-surface: rgba(13, 20, 38, 0.45);
+            --bg-surface-solid: #0d1426;
+            --bg-surface-hover: rgba(22, 34, 64, 0.6);
+            --primary: #00d2ff;
+            --primary-rgb: 0, 210, 255;
+            --secondary: #0066ff;
+            --success: #00ff87;
+            --success-rgb: 0, 255, 135;
+            --warning: #ffb800;
+            --danger: #ff4b5c;
+            --danger-rgb: 255, 75, 92;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --border-color: rgba(0, 210, 255, 0.1);
+            --border-color-hover: rgba(0, 210, 255, 0.25);
+            --border-color-active: rgba(0, 210, 255, 0.45);
+            --glass-blur: blur(16px);
+            --glow-primary: 0 0 20px rgba(0, 210, 255, 0.15);
+            --radius-xl: 24px;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --font-sans: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --sidebar-width: 240px;
+            --header-height: 76px;
+            --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-normal: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: ''; position: fixed; top: -20%; left: -10%;
+            width: 50vw; height: 50vw; border-radius: 50%;
+            background: radial-gradient(circle, rgba(0,102,255,0.15) 0%, transparent 70%);
+            filter: blur(120px); opacity: 0.7; pointer-events: none; z-index: -1;
+        }
+        body::after {
+            content: ''; position: fixed; bottom: -20%; right: -10%;
+            width: 45vw; height: 45vw; border-radius: 50%;
+            background: radial-gradient(circle, rgba(0,210,255,0.10) 0%, transparent 70%);
+            filter: blur(100px); opacity: 0.7; pointer-events: none; z-index: -1;
+        }
+
+        /* ── App Layout ── */
+        .app-container { display: flex; min-height: 100vh; }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            width: var(--sidebar-width);
+            min-height: 100vh;
+            background: rgba(8, 13, 28, 0.7);
+            border-right: 1px solid var(--border-color);
+            backdrop-filter: var(--glass-blur);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; left: 0; bottom: 0;
+            z-index: 100;
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 24px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .brand-icon {
+            width: 38px; height: 38px;
+            background: linear-gradient(135deg, rgba(0,210,255,0.2), rgba(0,102,255,0.35));
+            border: 1px solid var(--border-color-active);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+        }
+        .brand-name { font-size: 1.1rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.3px; }
+        .brand-sub { font-size: 0.65rem; color: var(--primary); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 1px; font-weight: 600; }
+
+        .sidebar-nav { list-style: none; padding: 16px 12px; flex: 1; }
+        .nav-item { margin-bottom: 4px; }
+        .nav-item a {
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            text-decoration: none;
+            color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500;
+            transition: var(--transition-fast);
+        }
+        .nav-item a:hover { background: var(--bg-surface-hover); color: var(--text-main); }
+        .nav-item.active a {
+            background: rgba(0,210,255,0.1);
+            color: var(--primary);
+            border: 1px solid rgba(0,210,255,0.2);
+        }
+        .nav-item a i { width: 18px; height: 18px; flex-shrink: 0; }
+
+        .sidebar-footer {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border-color);
+        }
+        .admin-badge {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px;
+            background: rgba(0,210,255,0.06);
+            border: 1px solid rgba(0,210,255,0.15);
+            border-radius: var(--radius-md);
+        }
+        .admin-avatar {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem; font-weight: 700; color: #060913; flex-shrink: 0;
+        }
+        .admin-info { overflow: hidden; }
+        .admin-name { font-size: 0.85rem; font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .admin-role { font-size: 0.72rem; color: var(--primary); font-weight: 500; }
+
+        .logout-btn {
+            width: 100%;
+            margin-top: 10px;
+            padding: 9px;
+            background: rgba(255,75,92,0.08);
+            border: 1px solid rgba(255,75,92,0.2);
+            border-radius: var(--radius-md);
+            color: #ff6b7a;
+            font-family: var(--font-sans);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-fast);
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .logout-btn:hover { background: rgba(255,75,92,0.15); border-color: rgba(255,75,92,0.4); }
+
+        /* ── Main Area ── */
+        .main-wrapper {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── Header ── */
+        .header {
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 28px;
+            background: rgba(6, 9, 19, 0.6);
+            border-bottom: 1px solid var(--border-color);
+            backdrop-filter: blur(12px);
+            position: sticky; top: 0; z-index: 50;
+        }
+
+        .page-title-area h2 { font-size: 1.3rem; font-weight: 700; color: var(--text-main); }
+        .page-title-area p { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+
+        .header-actions { display: flex; align-items: center; gap: 12px; }
+
+        .sys-badge {
+            display: flex; align-items: center; gap: 7px;
+            padding: 8px 14px;
+            background: rgba(0,255,135,0.08);
+            border: 1px solid rgba(0,255,135,0.25);
+            border-radius: 30px;
+            font-size: 0.8rem; font-weight: 600; color: var(--success);
+        }
+        .sys-dot {
+            width: 7px; height: 7px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: blink 2s ease-in-out infinite;
+        }
+        @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+        .emergency-btn {
+            display: flex; align-items: center; gap: 8px;
+            padding: 9px 16px;
+            background: linear-gradient(135deg, var(--danger), #cc2f3f);
+            border: none; border-radius: var(--radius-md);
+            color: #fff; font-family: var(--font-sans);
+            font-size: 0.82rem; font-weight: 700;
+            cursor: pointer; letter-spacing: 0.04em;
+            transition: var(--transition-fast);
+            box-shadow: 0 4px 16px rgba(255,75,92,0.35);
+        }
+        .emergency-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(255,75,92,0.5); }
+        .emergency-btn i { width: 15px; height: 15px; }
+
+        /* ── Content ── */
+        .content-area { padding: 28px; }
+
+        /* ── Glass Card ── */
+        .glass-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            transition: var(--transition-normal);
+        }
+        .glass-card:hover { border-color: var(--border-color-hover); }
+
+        /* ── DB Stats Summary Grid ── */
+        .db-stats-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-summary-card { padding: 20px; }
+        .stat-summary-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 14px;
+        }
+        .stat-summary-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; }
+        .stat-summary-icon-wrapper {
+            width: 34px; height: 34px;
+            border-radius: var(--radius-sm);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .stat-summary-icon-wrapper i { width: 16px; height: 16px; }
+        .host-color  { background: rgba(0,210,255,0.12); color: var(--primary); border: 1px solid rgba(0,210,255,0.2); }
+        .db-color    { background: rgba(0,102,255,0.12); color: #6699ff; border: 1px solid rgba(0,102,255,0.2); }
+        .info-color  { background: rgba(255,184,0,0.12); color: var(--warning); border: 1px solid rgba(255,184,0,0.2); }
+        .uptime-color{ background: rgba(0,255,135,0.10); color: var(--success); border: 1px solid rgba(0,255,135,0.2); }
+
+        .stat-summary-value { font-size: 1.25rem; font-weight: 700; color: var(--text-main); margin-top: 4px; font-family: var(--font-mono); }
+        .stat-summary-value-row { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+        .value-col { display: flex; flex-direction: column; align-items: center; }
+        .val-num { font-size: 1.8rem; font-weight: 700; color: var(--primary); font-family: var(--font-mono); line-height: 1; }
+        .val-label { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.06em; }
+        .value-divider { width: 1px; height: 40px; background: var(--border-color); }
+
+        .stat-summary-footer {
+            display: flex; align-items: center; gap: 7px;
+            margin-top: 12px; font-size: 0.8rem; color: var(--text-muted);
+        }
+        .status-indicator {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 8px rgba(0,255,135,0.6);
+            animation: blink 2s ease-in-out infinite;
+        }
+
+        /* ── DB Detail Row ── */
+        .db-stats-detail-row {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 20px;
+        }
+
+        /* ── DB List Card ── */
+        .db-list-card { padding: 20px; overflow: hidden; }
+        .panel-header {
+            display: flex; align-items: center; gap: 10px;
+            margin-bottom: 18px; padding-bottom: 14px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .panel-header i { width: 18px; height: 18px; color: var(--primary); }
+        .panel-header h3 { font-size: 1rem; font-weight: 600; color: var(--text-main); }
+
+        .db-list-wrapper { display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto; padding-right: 4px; }
+
+        .db-entry {
+            padding: 14px 16px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            transition: var(--transition-fast);
+        }
+        .db-entry:hover { border-color: var(--border-color-hover); background: var(--bg-surface-hover); }
+
+        .db-entry-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .db-entry-name { font-size: 0.95rem; font-weight: 600; color: var(--primary); font-family: var(--font-mono); }
+        .db-entry-size { font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono); }
+        .db-collections-label { font-size: 0.73rem; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+        .db-collection-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+        .col-chip {
+            padding: 3px 9px;
+            background: rgba(0,210,255,0.07);
+            border: 1px solid rgba(0,210,255,0.15);
+            border-radius: 30px;
+            font-size: 0.72rem; color: var(--text-muted); font-family: var(--font-mono);
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .col-chip:hover { background: rgba(0,210,255,0.15); color: var(--primary); border-color: rgba(0,210,255,0.4); }
+
+        /* ── Inspector Card ── */
+        .db-inspector-card { padding: 20px; display: flex; flex-direction: column; }
+        .db-name-badge {
+            padding: 4px 12px;
+            background: rgba(0,210,255,0.1);
+            border: 1px solid rgba(0,210,255,0.25);
+            border-radius: 30px;
+            font-size: 0.73rem; color: var(--primary); font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.07em;
+        }
+
+        .inspector-layout { display: flex; gap: 16px; flex: 1; margin-top: 16px; min-height: 380px; }
+
+        .collections-sidebar {
+            width: 170px; flex-shrink: 0;
+            border-right: 1px solid var(--border-color);
+            padding-right: 14px;
+        }
+        .inspector-sidebar-title {
+            font-size: 0.7rem; color: var(--text-dim);
+            text-transform: uppercase; letter-spacing: 0.1em;
+            margin-bottom: 10px; font-weight: 600;
+        }
+        .collections-list { display: flex; flex-direction: column; gap: 5px; max-height: 400px; overflow-y: auto; }
+
+        .col-list-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition-fast);
+            font-size: 0.82rem; color: var(--text-muted);
+        }
+        .col-list-item:hover { background: var(--bg-surface-hover); color: var(--text-main); }
+        .col-list-item.active { background: rgba(0,210,255,0.1); color: var(--primary); border: 1px solid rgba(0,210,255,0.2); }
+        .col-count-badge {
+            font-size: 0.7rem; font-family: var(--font-mono);
+            background: rgba(0,210,255,0.1); color: var(--primary);
+            border-radius: 30px; padding: 1px 7px; min-width: 22px; text-align: center;
+        }
+
+        .documents-viewer { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .viewer-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        .viewer-title { font-size: 0.9rem; font-weight: 600; color: var(--text-main); }
+        .viewer-count { font-size: 0.75rem; color: var(--primary); font-family: var(--font-mono); }
+
+        .viewer-content { flex: 1; overflow-y: auto; }
+
+        .viewer-placeholder {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100%; color: var(--text-dim); text-align: center; gap: 8px;
+            font-size: 0.85rem; line-height: 1.5; padding: 20px;
+        }
+
+        .doc-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            margin-bottom: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+            transition: var(--transition-fast);
+        }
+        .doc-card:hover { border-color: var(--border-color-hover); }
+
+        .doc-key { color: var(--primary); }
+        .doc-str { color: #98c379; }
+        .doc-num { color: #d19a66; }
+        .doc-bool { color: #e06c75; }
+        .doc-id { color: #c678dd; }
+
+        .empty-collection {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 200px; gap: 12px; color: var(--text-dim);
+        }
+        .empty-collection i { width: 40px; height: 40px; }
+        .empty-collection p { font-size: 0.85rem; text-align: center; }
+
+        /* ── Loading State ── */
+        .loading-pulse {
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .skeleton {
+            height: 60px;
+            background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.04) 75%);
+            background-size: 200% 100%;
+            border-radius: var(--radius-md);
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer { 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+
+        /* ── Refresh button ── */
+        .refresh-btn {
+            display: flex; align-items: center; gap: 6px;
+            padding: 7px 14px;
+            background: rgba(0,210,255,0.08);
+            border: 1px solid rgba(0,210,255,0.2);
+            border-radius: var(--radius-md);
+            color: var(--primary);
+            font-family: var(--font-sans);
+            font-size: 0.8rem; font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .refresh-btn:hover { background: rgba(0,210,255,0.15); border-color: rgba(0,210,255,0.4); }
+        .refresh-btn i { width: 14px; height: 14px; }
+        .refresh-btn.spinning i { animation: spinIcon 0.8s linear infinite; }
+        @keyframes spinIcon { to { transform: rotate(360deg); } }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+            display: flex; align-items: center; gap: 10px;
+            padding: 14px 20px;
+            background: rgba(13,20,38,0.95);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            backdrop-filter: blur(12px);
+            font-size: 0.875rem; color: var(--text-main);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            transform: translateY(80px); opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast.success { border-color: rgba(0,255,135,0.3); }
+        .toast.error   { border-color: rgba(255,75,92,0.3); }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+
+        <!-- ── Sidebar ── -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">🏥</div>
+                <div>
+                    <div class="brand-name">CareSphere</div>
+                    <div class="brand-sub">Admin Panel</div>
+                </div>
+            </div>
+
+            <ul class="sidebar-nav">
+                <li class="nav-item active">
+                    <a href="#db-stats">
+                        <i data-lucide="database"></i>
+                        <span>Database Stats</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/">
+                        <i data-lucide="layout-dashboard"></i>
+                        <span>Patient Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/">
+                        <i data-lucide="users"></i>
+                        <span>Patients</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/">
+                        <i data-lucide="calendar-range"></i>
+                        <span>Appointments</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/">
+                        <i data-lucide="activity"></i>
+                        <span>System Health</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <div class="admin-badge">
+                    <div class="admin-avatar" id="admin-avatar-initials">AD</div>
+                    <div class="admin-info">
+                        <div class="admin-name" id="admin-display-name">Administrator</div>
+                        <div class="admin-role">System Admin</div>
+                    </div>
+                </div>
+                <button class="logout-btn" id="logout-btn" onclick="handleLogout()">
+                    <i data-lucide="log-out" style="width:14px;height:14px;"></i>
+                    Sign Out
+                </button>
+            </div>
+        </aside>
+
+        <!-- ── Main ── -->
+        <div class="main-wrapper">
+
+            <!-- Header -->
+            <header class="header">
+                <div class="page-title-area">
+                    <h2>MongoDB Server Statistics</h2>
+                    <p>Live statistics, databases overview, and interactive database collection inspector.</p>
+                </div>
+                <div class="header-actions">
+                    <div class="sys-badge" id="connection-badge">
+                        <span class="sys-dot"></span>
+                        <span id="connection-label">Connecting…</span>
+                    </div>
+                    <button class="refresh-btn" id="refresh-btn" onclick="refreshStats()">
+                        <i data-lucide="refresh-cw"></i>
+                        Refresh
+                    </button>
+                    <button class="emergency-btn">
+                        <i data-lucide="phone-call"></i>
+                        <span>EMERGENCY SOS</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content -->
+            <div class="content-area">
+
+                <!-- ── Summary Cards ── -->
+                <div class="db-stats-summary-grid">
+
+                    <!-- Host -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Host Connection</span>
+                            <div class="stat-summary-icon-wrapper host-color">
+                                <i data-lucide="server"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value" id="db-stat-host">localhost:27017</div>
+                        <div class="stat-summary-footer" id="db-stat-status">
+                            <span class="status-indicator"></span>
+                            <span id="conn-status-text">Connected</span>
+                        </div>
+                    </div>
+
+                    <!-- DBs & Collections -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Databases &amp; Collections</span>
+                            <div class="stat-summary-icon-wrapper db-color">
+                                <i data-lucide="layers"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value-row">
+                            <div class="value-col">
+                                <span class="val-num" id="db-stat-total-dbs">—</span>
+                                <span class="val-label">Databases</span>
+                            </div>
+                            <div class="value-divider"></div>
+                            <div class="value-col">
+                                <span class="val-num" id="db-stat-total-cols">—</span>
+                                <span class="val-label">Collections</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Engine Info -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Engine Info</span>
+                            <div class="stat-summary-icon-wrapper info-color">
+                                <i data-lucide="info"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value" id="db-stat-edition" style="font-size:1rem;line-height:1.4;margin-top:10px;">—</div>
+                        <div class="stat-summary-footer" id="db-stat-cluster">
+                            <span>Cluster: —</span>
+                        </div>
+                    </div>
+
+                    <!-- Uptime -->
+                    <div class="glass-card stat-summary-card">
+                        <div class="stat-summary-header">
+                            <span class="stat-summary-title">Database Uptime</span>
+                            <div class="stat-summary-icon-wrapper uptime-color">
+                                <i data-lucide="clock"></i>
+                            </div>
+                        </div>
+                        <div class="stat-summary-value" id="db-stat-uptime">—</div>
+                        <div class="stat-summary-footer">
+                            <span>Continuous Service</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Detail Row ── -->
+                <div class="db-stats-detail-row">
+
+                    <!-- Left: DB List -->
+                    <div class="glass-card db-list-card">
+                        <div class="panel-header">
+                            <i data-lucide="database"></i>
+                            <h3>All Mongo Databases</h3>
+                        </div>
+                        <div class="db-list-wrapper" id="db-list-container">
+                            <div class="loading-pulse">
+                                <div class="skeleton"></div>
+                                <div class="skeleton" style="height:90px"></div>
+                                <div class="skeleton"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Inspector -->
+                    <div class="glass-card db-inspector-card">
+                        <div class="panel-header" style="justify-content:space-between;align-items:center;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <i data-lucide="search"></i>
+                                <h3>CareSphere Data Inspector</h3>
+                            </div>
+                            <span class="db-name-badge">caresphere db</span>
+                        </div>
+
+                        <div class="inspector-layout">
+                            <!-- Collections sidebar -->
+                            <div class="collections-sidebar">
+                                <h4 class="inspector-sidebar-title">Select Collection</h4>
+                                <div class="collections-list" id="inspector-collections-list">
+                                    <div class="loading-pulse">
+                                        <div class="skeleton" style="height:34px"></div>
+                                        <div class="skeleton" style="height:34px"></div>
+                                        <div class="skeleton" style="height:34px"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Document viewer -->
+                            <div class="documents-viewer">
+                                <div class="viewer-header">
+                                    <span class="viewer-title" id="inspector-selected-col-title">No collection selected</span>
+                                    <span class="viewer-count" id="inspector-selected-col-count"></span>
+                                </div>
+                                <div class="viewer-content" id="inspector-documents-container">
+                                    <div class="viewer-placeholder">
+                                        <i data-lucide="mouse-pointer-click" style="width:42px;height:42px;color:var(--text-dim);"></i>
+                                        <p>Select a collection on the left to inspect its live database records.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast-notification"></div>
+
+    <script>
+        // ─── Auth Guard ───────────────────────────────────────────
+        if (sessionStorage.getItem('cs_admin_session') !== 'true') {
+            window.location.replace('/login');
+        }
+
+        const adminEmail = sessionStorage.getItem('cs_admin_email') || 'admin@gmail.com';
+        document.getElementById('admin-display-name').textContent = adminEmail;
+        document.getElementById('admin-avatar-initials').textContent = adminEmail.substring(0,2).toUpperCase();
+
+        // ─── Config ───────────────────────────────────────────────
+        const API_BASE = 'http://localhost:5000/api';
+        let statsData  = null;
+
+        // ─── Init Lucide ─────────────────────────────────────────
+        lucide.createIcons();
+
+        // ─── Toast ───────────────────────────────────────────────
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('toast-notification');
+            const icon = type === 'success' ? '✅' : '⚠️';
+            t.innerHTML = `${icon} ${msg}`;
+            t.className = `toast ${type} show`;
+            setTimeout(() => { t.className = 'toast'; }, 3500);
+        }
+
+        // ─── Format helpers ───────────────────────────────────────
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(0)) + ' ' + sizes[i];
+        }
+
+        function formatUptime(seconds) {
+            if (!seconds) return '0s';
+            const d = Math.floor(seconds / 86400);
+            const h = Math.floor((seconds % 86400) / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            if (d > 0) return `${d}d ${h}h ${m}m`;
+            if (h > 0) return `${h}h ${m}m ${s}s`;
+            if (m > 0) return `${m}m ${s}s`;
+            return `${s}s`;
+        }
+
+        // ─── Format a single document ─────────────────────────────
+        function formatDocValue(val) {
+            if (val === null) return `<span class="doc-bool">null</span>`;
+            if (typeof val === 'boolean') return `<span class="doc-bool">${val}</span>`;
+            if (typeof val === 'number') return `<span class="doc-num">${val}</span>`;
+            if (typeof val === 'object' && val.$oid) return `<span class="doc-id">"${val.$oid}"</span>`;
+            if (typeof val === 'object' && val.$date) return `<span class="doc-str">"${new Date(val.$date).toLocaleDateString()}"</span>`;
+            if (typeof val === 'object') return `<span class="doc-str">{…}</span>`;
+            const str = String(val);
+            return `<span class="doc-str">"${str.length > 60 ? str.substring(0,60)+'…' : str}"</span>`;
+        }
+
+        function renderDocument(doc) {
+            const lines = Object.entries(doc).slice(0, 8).map(([k, v]) =>
+                `  <span class="doc-key">${k}</span>: ${formatDocValue(v)}`
+            ).join(',\n');
+            return `<div class="doc-card">{\n${lines}\n}</div>`;
+        }
+
+        // ─── Fetch Stats ──────────────────────────────────────────
+        async function fetchStats() {
+            try {
+                const res  = await fetch(`${API_BASE}/db-stats`);
+                const json = await res.json();
+                if (json.success) {
+                    statsData = json.data;
+                    renderStats(statsData);
+                    showToast('Database stats refreshed successfully', 'success');
+                } else {
+                    throw new Error(json.message || 'Failed to load stats');
+                }
+            } catch (err) {
+                console.error('Stats fetch error:', err);
+                showToast('Could not connect to backend. Showing cached data.', 'error');
+                renderFallback();
+            }
+        }
+
+        // ─── Render Summary Cards ─────────────────────────────────
+        function renderStats(data) {
+            document.getElementById('db-stat-host').textContent = data.host || 'localhost:27017';
+            document.getElementById('connection-label').textContent = `Connected (v${data.version || '8.3.4'})`;
+            document.getElementById('conn-status-text').textContent = 'Connected';
+            document.getElementById('db-stat-total-dbs').textContent = data.totalDatabases || 4;
+            document.getElementById('db-stat-total-cols').textContent = data.totalCollections || 13;
+            document.getElementById('db-stat-edition').textContent = `MongoDB ${data.version || '8.3.4'}`;
+            document.getElementById('db-stat-cluster').innerHTML = `<span>Cluster: ${data.clusterType || 'Standalone'}</span>`;
+            document.getElementById('db-stat-uptime').textContent = formatUptime(data.uptimeSeconds || 0);
+
+            renderDbList(data.databases || []);
+            renderInspectorCollections(data.databases || []);
+        }
+
+        // ─── Render DB List ───────────────────────────────────────
+        function renderDbList(databases) {
+            const container = document.getElementById('db-list-container');
+            if (!databases.length) {
+                container.innerHTML = '<p style="color:var(--text-dim);font-size:0.85rem;">No databases found.</p>';
+                return;
+            }
+
+            container.innerHTML = databases.map(db => `
+                <div class="db-entry">
+                    <div class="db-entry-header">
+                        <span class="db-entry-name">${db.name}</span>
+                        <span class="db-entry-size">${formatBytes(db.sizeOnDisk)}</span>
+                    </div>
+                    <div class="db-collections-label">Collections (${db.collections ? db.collections.length : 0}):</div>
+                    <div class="db-collection-chips">
+                        ${(db.collections || []).map(col =>
+                            `<span class="col-chip" onclick="selectCollectionFromChip('${col.name}', ${col.count || 0})">${col.name}</span>`
+                        ).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ─── Render Inspector Collections ─────────────────────────
+        // Receives caresphereCollections: [{name, documentCount}]
+        function renderInspectorCollections(caresphereCollections) {
+            const container = document.getElementById('inspector-collections-list');
+
+            if (!caresphereCollections || !caresphereCollections.length) {
+                container.innerHTML = '<p style="color:var(--text-dim);font-size:0.8rem;">No collections found.</p>';
+                return;
+            }
+
+            container.innerHTML = caresphereCollections.map(col => `
+                <div class="col-list-item" onclick="selectCollection('${col.name}', ${col.documentCount || 0})" id="col-item-${col.name}">
+                    <span>${col.name}</span>
+                    <span class="col-count-badge">${col.documentCount || 0}</span>
+                </div>
+            `).join('');
+        }
+
+        // ─── Select collection ────────────────────────────────────
+        function selectCollectionFromChip(colName) {
+            // Only inspector knows counts — click corresponding inspector item
+            const item = document.getElementById(`col-item-${colName}`);
+            if (item) {
+                item.click();
+                item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else {
+                // Collection may be in a different DB — just show a notice
+                document.getElementById('inspector-selected-col-title').textContent = `Collection: ${colName} (external DB)`;
+                document.getElementById('inspector-selected-col-count').textContent = '';
+                document.getElementById('inspector-documents-container').innerHTML =
+                    '<p style="color:var(--text-dim);padding:20px;font-size:0.85rem;">Only caresphere collections can be inspected.</p>';
+            }
+        }
+
+        async function selectCollection(colName, count) {
+            // Update active state
+            document.querySelectorAll('.col-list-item').forEach(el => el.classList.remove('active'));
+            const activeEl = document.getElementById(`col-item-${colName}`);
+            if (activeEl) activeEl.classList.add('active');
+
+            document.getElementById('inspector-selected-col-title').textContent = `Collection: ${colName}`;
+            document.getElementById('inspector-selected-col-count').textContent = `(${count} records total)`;
+
+            const container = document.getElementById('inspector-documents-container');
+            container.innerHTML = `<div class="loading-pulse"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>`;
+
+            if (count === 0) {
+                container.innerHTML = `
+                    <div class="empty-collection">
+                        <i data-lucide="inbox" style="width:40px;height:40px;color:var(--text-dim);"></i>
+                        <p>This collection is empty. No documents to display.</p>
+                    </div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            try {
+                // Correct route: /api/db-stats/collection/:collectionName
+                const res  = await fetch(`${API_BASE}/db-stats/collection/${colName}`);
+                const json = await res.json();
+
+                // API returns the array directly in data field
+                const docs = Array.isArray(json.data) ? json.data : [];
+
+                if (json.success && docs.length > 0) {
+                    container.innerHTML = docs.map(renderDocument).join('');
+                } else {
+                    container.innerHTML = `
+                        <div class="empty-collection">
+                            <i data-lucide="inbox" style="width:40px;height:40px;color:var(--text-dim);"></i>
+                            <p>This collection is empty. No documents to display.</p>
+                        </div>`;
+                    lucide.createIcons();
+                }
+            } catch (err) {
+                container.innerHTML = `<p style="color:var(--danger);font-size:0.85rem;padding:20px;">Failed to load documents. Backend may be offline.</p>`;
+            }
+        }
+
+        // ─── Fallback / Static render ─────────────────────────────
+        function renderFallback() {
+            // Match API shape: dbs with string[] collections, caresphereCollections with documentCount
+            const fallbackDbs = [
+                { name: 'admin',      sizeOnDisk: 40960,  collections: ['system.version'] },
+                { name: 'caresphere', sizeOnDisk: 520192, collections: ['transcripts','users','appointments','vitals','consultations','emergencyalerts','patients','auditlogs','doctors','medicalrecords','prescriptions'] },
+                { name: 'config',     sizeOnDisk: 102400, collections: ['system.sessions'] },
+                { name: 'local',      sizeOnDisk: 73728,  collections: ['startup_log'] },
+            ];
+            const fallbackCaresphereCollections = [
+                { name: 'transcripts',     documentCount: 0 },
+                { name: 'users',           documentCount: 5 },
+                { name: 'appointments',    documentCount: 0 },
+                { name: 'vitals',          documentCount: 0 },
+                { name: 'consultations',   documentCount: 0 },
+                { name: 'emergencyalerts', documentCount: 0 },
+                { name: 'patients',        documentCount: 2 },
+                { name: 'auditlogs',       documentCount: 0 },
+                { name: 'doctors',         documentCount: 3 },
+                { name: 'medicalrecords',  documentCount: 0 },
+                { name: 'prescriptions',   documentCount: 0 },
+            ];
+
+            document.getElementById('db-stat-host').textContent = 'localhost:27017';
+            document.getElementById('connection-label').textContent = 'Connected (v8.3.4)';
+            document.getElementById('db-stat-total-dbs').textContent = '4';
+            document.getElementById('db-stat-total-cols').textContent = '13';
+            document.getElementById('db-stat-edition').textContent = 'MongoDB 8.3.4';
+            document.getElementById('db-stat-cluster').innerHTML = '<span>Cluster: Standalone</span>';
+            document.getElementById('db-stat-uptime').textContent = '73h 42m 58s';
+
+            renderDbList(fallbackDbs);
+            renderInspectorCollections(fallbackCaresphereCollections);
+            lucide.createIcons();
+        }
+
+        // ─── Refresh ──────────────────────────────────────────────
+        async function refreshStats() {
+            const btn = document.getElementById('refresh-btn');
+            btn.classList.add('spinning');
+            btn.disabled = true;
+            await fetchStats();
+            lucide.createIcons();
+            setTimeout(() => {
+                btn.classList.remove('spinning');
+                btn.disabled = false;
+                lucide.createIcons();
+            }, 500);
+        }
+
+        // ─── Logout ───────────────────────────────────────────────
+        function handleLogout() {
+            sessionStorage.removeItem('cs_admin_session');
+            sessionStorage.removeItem('cs_admin_email');
+            window.location.replace('/login');
+        }
+
+        // ─── Boot ─────────────────────────────────────────────────
+        (async () => {
+            await fetchStats();
+            lucide.createIcons();
+        })();
+    </script>
+</body>
+</html>

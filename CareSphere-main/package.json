@@ -1,0 +1,10 @@
+{
+  "name": "caresphere-frontend",
+  "version": "1.0.0",
+  "description": "CareSphere Frontend – Telemedicine & EHR Patient Portal",
+  "private": true,
+  "scripts": {
+    "start": "npx serve -p 3000 .",
+    "dev": "npx serve -p 3000 ."
+  }
+}
